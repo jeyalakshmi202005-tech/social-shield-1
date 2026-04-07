@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ScamShield — Scam Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Epilogue:wght@400;600;700;900&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060b14;--surface:#0b1220;--card:#0f1929;
+  --border:#1a2840;--border2:#243652;
+  --blue:#2d7aee;--cyan:#00c8e8;
+  --red:#f03e5a;--amber:#f59e0b;--green:#10d98a;
+  --text:#dce8ff;--sub:#7a90b8;--dim:#3a5070;
+  --mono:'DM Mono',monospace;--sans:'Epilogue',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;line-height:1.6}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:999;opacity:.5}
+.orb{position:fixed;border-radius:50%;filter:blur(130px);pointer-events:none;z-index:0;opacity:.14}
+.orb1{width:600px;height:600px;background:var(--blue);top:-200px;right:-150px}
+.orb2{width:400px;height:400px;background:var(--red);bottom:0;left:-100px}
+
+/* ══ AUTH PAGE ══ */
+#authPage{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;position:relative;z-index:1}
+.acard{width:100%;max-width:420px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:40px 36px;box-shadow:0 32px 80px rgba(0,0,0,.6);animation:fadeUp .4s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+.a-logo{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:24px}
+.a-logo-icon{width:50px;height:50px;background:linear-gradient(135deg,#1a3a6e,#2d7aee);border-radius:13px;display:grid;place-items:center;font-size:1.5rem;box-shadow:0 6px 24px rgba(45,122,238,.45);flex-shrink:0}
+.a-logo-name{font-weight:900;font-size:1.6rem;color:#fff;letter-spacing:-.5px}
+.a-logo-name span{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+
+/* Tab switch */
+.a-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:24px}
+.a-tab{padding:10px;background:transparent;border:none;border-radius:7px;color:var(--sub);font-family:var(--sans);font-size:.875rem;font-weight:700;cursor:pointer;transition:all .2s}
+.a-tab:hover{color:var(--text)}
+.a-tab.active{background:var(--card);color:#fff;border:1px solid var(--border2)}
+
+.a-form{display:none}
+.a-form.active{display:block;animation:fadeUp .25s ease}
+
+.a-title{font-size:1rem;font-weight:700;margin-bottom:3px}
+.a-sub{font-size:.78rem;color:var(--sub);margin-bottom:20px}
+
+/* Alert box */
+.a-alert{padding:10px 13px;border-radius:8px;font-size:.78rem;margin-bottom:14px;display:none;align-items:center;gap:8px}
+.a-alert.show{display:flex}
+.a-alert.err{background:rgba(240,62,90,.08);border:1px solid rgba(240,62,90,.2);color:var(--red)}
+.a-alert.ok{background:rgba(16,217,138,.08);border:1px solid rgba(16,217,138,.2);color:var(--green)}
+.a-alert.warn{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);color:var(--amber)}
+
+.a-group{margin-bottom:14px}
+.a-label{font-family:var(--mono);font-size:.63rem;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:7px}
+.a-input{width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:9px;padding:12px 15px;color:var(--text);font-family:var(--mono);font-size:.85rem;transition:border-color .2s,box-shadow .2s}
+.a-input::placeholder{color:var(--dim)}
+.a-input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(45,122,238,.1)}
+.a-input.err-border{border-color:var(--red)}
+
+/* Password wrapper */
+.pw-wrap{position:relative}
+.pw-wrap .a-input{padding-right:44px}
+.pw-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:var(--dim);cursor:pointer;font-size:.95rem;padding:4px;transition:color .15s}
+.pw-eye:hover{color:var(--text)}
+
+/* Strength bar */
+.pw-strength{margin-top:7px;display:none}
+.pw-strength.show{display:block}
+.pws-bar{height:3px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;margin-bottom:4px}
+.pws-fill{height:100%;border-radius:99px;transition:width .3s,background .3s}
+.pws-text{font-family:var(--mono);font-size:.62rem;color:var(--dim)}
+
+.a-btn{width:100%;padding:13px;background:var(--blue);border:none;border-radius:9px;color:#fff;font-family:var(--sans);font-size:.92rem;font-weight:700;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;margin-top:4px}
+.a-btn::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);transform:translateX(-100%);transition:transform .45s}
+.a-btn:hover::after{transform:translateX(100%)}
+.a-btn:hover{background:#3d87f5;box-shadow:0 6px 24px rgba(45,122,238,.38);transform:translateY(-1px)}
+.a-btn:active{transform:translateY(0)}
+.a-btn:disabled{opacity:.55;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+.a-footer{text-align:center;margin-top:18px;font-family:var(--mono);font-size:.65rem;color:var(--dim)}
+
+/* ══ USER BAR ══ */
+.user-bar{display:flex;align-items:center;gap:9px;padding:7px 14px;background:rgba(45,122,238,.08);border:1px solid rgba(45,122,238,.2);border-radius:99px;font-family:var(--mono);font-size:.72rem;position:fixed;top:14px;right:20px;z-index:500;backdrop-filter:blur(10px)}
+.u-avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--cyan));display:grid;place-items:center;font-size:.75rem;font-weight:700;flex-shrink:0}
+.u-name{color:var(--text);font-weight:500}
+.btn-logout{background:transparent;border:none;color:var(--dim);cursor:pointer;padding:3px 7px;border-radius:5px;font-family:var(--mono);font-size:.68rem;transition:all .15s}
+.btn-logout:hover{color:var(--red)}
+
+/* ══ MAIN APP ══ */
+#mainApp{display:none;position:relative;z-index:1}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px 80px;position:relative;z-index:1}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--border);margin-bottom:40px;flex-wrap:wrap;gap:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-icon{width:42px;height:42px;background:linear-gradient(135deg,#1a3a6e,#2d7aee);border-radius:11px;display:grid;place-items:center;font-size:1.3rem;box-shadow:0 4px 18px rgba(45,122,238,.4);flex-shrink:0}
+.brand-name{font-weight:900;font-size:1.3rem;color:#fff;letter-spacing:-.3px}
+.brand-name span{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.brand-ver{font-family:var(--mono);font-size:.62rem;color:var(--dim);padding:2px 7px;border:1px solid var(--border2);border-radius:4px;margin-top:3px}
+.stat-pills{display:flex;gap:10px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:7px;padding:7px 13px;background:var(--surface);border:1px solid var(--border);border-radius:99px;font-family:var(--mono);font-size:.72rem;color:var(--sub)}
+.pill .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.pill .val{font-weight:500;color:var(--text)}
+.p-total .dot{background:var(--blue);box-shadow:0 0 6px var(--blue)}
+.p-scam .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
+.p-safe .dot{background:var(--green);box-shadow:0 0 6px var(--green)}
+
+/* HERO */
+.hero{text-align:center;margin-bottom:44px;padding:0 12px}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.68rem;color:var(--cyan);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px;padding:6px 14px;background:rgba(0,200,232,.06);border:1px solid rgba(0,200,232,.18);border-radius:99px}
+.hero-badge::before{content:'';width:6px;height:6px;background:var(--cyan);border-radius:50%;animation:blink 1.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.hero h1{font-size:clamp(1.9rem,5vw,3rem);font-weight:900;letter-spacing:-1.5px;line-height:1.1;color:#fff;margin-bottom:14px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--red),var(--amber));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{font-size:.95rem;color:var(--sub);max-width:500px;margin:0 auto}
+.hero-welcome{font-size:.88rem;color:var(--cyan);font-family:var(--mono);margin-bottom:10px}
+
+/* TAB NAV */
+.tab-nav{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:5px;margin-bottom:20px}
+.tab-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;background:transparent;border:none;border-radius:9px;color:var(--sub);font-family:var(--sans);font-size:.875rem;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{background:var(--card);color:#fff;box-shadow:0 2px 14px rgba(0,0,0,.4);border:1px solid var(--border2)}
+
+/* ANALYZER */
+.analyzer{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;margin-bottom:20px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.pane{display:none}
+.pane.active{display:block;animation:fadeUp .28s ease}
+.field-lbl{font-family:var(--mono);font-size:.65rem;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:9px;display:block}
+textarea,input[type=text],input[type=tel]{width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-family:var(--mono);font-size:.86rem;line-height:1.65;transition:border-color .2s,box-shadow .2s;resize:vertical}
+textarea{min-height:130px}
+textarea::placeholder,input::placeholder{color:var(--dim)}
+textarea:focus,input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(45,122,238,.1)}
+.char-row{display:flex;justify-content:flex-end;margin-top:6px;font-family:var(--mono);font-size:.68rem;color:var(--dim)}
+.url-preview{display:none;margin-top:9px;padding:9px 13px;background:rgba(45,122,238,.06);border:1px solid rgba(45,122,238,.2);border-radius:8px;font-family:var(--mono);font-size:.74rem;color:var(--cyan);word-break:break-all}
+.phone-wrap{position:relative}
+.phone-flag{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:1.1rem;pointer-events:none}
+.phone-inp{padding-left:44px!important}
+.phone-hint{font-family:var(--mono);font-size:.68rem;margin-top:7px;padding:7px 12px;border-radius:7px;display:none}
+.phone-hint.ok{background:rgba(16,217,138,.06);border:1px solid rgba(16,217,138,.2);color:var(--green);display:block}
+.phone-hint.bad{background:rgba(240,62,90,.06);border:1px solid rgba(240,62,90,.2);color:var(--red);display:block}
+.phone-hint.info{background:rgba(45,122,238,.06);border:1px solid rgba(45,122,238,.15);color:var(--cyan);display:block}
+.qc-section-lbl{font-family:var(--mono);font-size:.63rem;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;margin:18px 0 10px}
+.qc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:8px}
+.qc-item{display:flex;align-items:center;gap:9px;padding:10px 13px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;cursor:pointer;user-select:none;transition:all .15s}
+.qc-item:hover{border-color:var(--amber)}
+.qc-item.checked{border-color:var(--amber);background:rgba(245,158,11,.06)}
+.qc-item input{display:none}
+.qc-box{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--border2);flex-shrink:0;transition:all .15s;display:grid;place-items:center}
+.qc-item.checked .qc-box{background:var(--amber);border-color:var(--amber)}
+.qc-box::after{content:'✓';font-size:.6rem;color:#fff;display:none;font-weight:900}
+.qc-item.checked .qc-box::after{display:block}
+.qc-text{font-size:.78rem;color:var(--sub);line-height:1.3}
+.qc-item.checked .qc-text{color:var(--text)}
+.btn-analyze{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:15px;margin-top:20px;background:var(--blue);border:none;border-radius:10px;color:#fff;font-family:var(--sans);font-size:.92rem;font-weight:700;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.btn-analyze::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);transform:translateX(-100%);transition:transform .45s}
+.btn-analyze:hover::after{transform:translateX(100%)}
+.btn-analyze:hover{background:#3d87f5;box-shadow:0 7px 28px rgba(45,122,238,.38);transform:translateY(-1px)}
+.btn-analyze:active{transform:translateY(0);box-shadow:none}
+
+/* RESULT */
+.result-panel{display:none;animation:fadeUp .35s ease}
+.result-card{border-radius:15px;border:1px solid var(--border);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.verdict-bar{display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:12px}
+.v-left{display:flex;align-items:center;gap:14px}
+.v-icon{font-size:2.2rem;line-height:1}
+.v-title{font-size:1.25rem;font-weight:900;letter-spacing:-.4px}
+.v-sub{font-size:.72rem;color:var(--sub);font-family:var(--mono);margin-top:2px}
+.v-badge{font-family:var(--mono);font-size:.65rem;padding:5px 13px;border-radius:99px;border:1px solid;letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+.theme-danger .verdict-bar{background:linear-gradient(135deg,#12050a,#1a070f)}
+.theme-danger .v-title{color:var(--red)}
+.theme-danger .v-badge{color:var(--red);border-color:rgba(240,62,90,.35);background:rgba(240,62,90,.08)}
+.theme-warning .verdict-bar{background:linear-gradient(135deg,#120e03,#1a1305)}
+.theme-warning .v-title{color:var(--amber)}
+.theme-warning .v-badge{color:var(--amber);border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.08)}
+.theme-safe .verdict-bar{background:linear-gradient(135deg,#041210,#061a14)}
+.theme-safe .v-title{color:var(--green)}
+.theme-safe .v-badge{color:var(--green);border-color:rgba(16,217,138,.35);background:rgba(16,217,138,.08)}
+.r-body{padding:22px 26px;background:var(--card)}
+.meter-wrap{margin-bottom:18px}
+.meter-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.meter-lbl{font-family:var(--mono);font-size:.63rem;color:var(--dim);text-transform:uppercase;letter-spacing:1.5px}
+.meter-num{font-family:var(--mono);font-size:1.4rem;font-weight:500}
+.theme-danger .meter-num{color:var(--red)}
+.theme-warning .meter-num{color:var(--amber)}
+.theme-safe .meter-num{color:var(--green)}
+.mtrack{height:5px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden}
+.mfill{height:100%;width:0;border-radius:99px;transition:width 1.3s cubic-bezier(.22,1,.36,1)}
+.theme-danger .mfill{background:linear-gradient(90deg,#7b0000,var(--red))}
+.theme-warning .mfill{background:linear-gradient(90deg,#7c3700,var(--amber))}
+.theme-safe .mfill{background:linear-gradient(90deg,#034a32,var(--green))}
+.meter-segs{display:flex;justify-content:space-between;margin-top:5px}
+.mseg{font-family:var(--mono);font-size:.58rem;color:var(--dim)}
+.r-detail{padding:13px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:.84rem;line-height:1.7;color:var(--sub);margin-bottom:18px}
+.phone-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px;margin-bottom:18px}
+.pch-item{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:8px;font-size:.78rem;line-height:1.45}
+.pch-item.fail{background:rgba(240,62,90,.05);border:1px solid rgba(240,62,90,.14);color:var(--text)}
+.pch-item.pass{background:rgba(16,217,138,.04);border:1px solid rgba(16,217,138,.12);color:var(--sub)}
+.pch-item.warn{background:rgba(245,158,11,.05);border:1px solid rgba(245,158,11,.14);color:var(--text)}
+.pch-ico{flex-shrink:0;font-size:.85rem;margin-top:1px}
+.section-lbl{font-family:var(--mono);font-size:.63rem;color:var(--dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:9px}
+.flags-list{list-style:none;display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.flags-list li{display:flex;align-items:flex-start;gap:9px;padding:9px 13px;background:rgba(240,62,90,.05);border:1px solid rgba(240,62,90,.12);border-radius:7px;font-size:.8rem;line-height:1.5;color:var(--text)}
+.flags-list li::before{content:'⚑';color:var(--red);flex-shrink:0;font-size:.72rem;margin-top:2px}
+.tips-list{list-style:none;display:flex;flex-direction:column;gap:6px}
+.tips-list li{display:flex;align-items:flex-start;gap:9px;padding:9px 13px;background:rgba(45,122,238,.04);border:1px solid rgba(45,122,238,.1);border-radius:7px;font-size:.8rem;line-height:1.5;color:var(--sub)}
+.tips-list li::before{content:'→';color:var(--cyan);font-family:var(--mono);flex-shrink:0}
+.r-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btn-act{display:flex;align-items:center;gap:7px;padding:9px 18px;border-radius:8px;font-family:var(--sans);font-size:.78rem;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid var(--border);background:transparent;color:var(--sub)}
+.btn-act:hover{color:var(--text);border-color:var(--border2)}
+
+/* HISTORY */
+.history-section{margin-top:52px}
+.hist-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.hist-header h2{font-size:1.05rem;font-weight:700;letter-spacing:-.2px}
+.hist-actions{display:flex;gap:8px}
+.btn-sm{padding:7px 13px;border-radius:7px;font-family:var(--sans);font-size:.74rem;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--sub);transition:all .15s}
+.btn-sm:hover{color:var(--text);border-color:var(--border2)}
+.btn-sm.danger:hover{color:var(--red);border-color:rgba(240,62,90,.4)}
+.hist-empty{text-align:center;padding:44px 20px;background:var(--card);border:1px dashed var(--border);border-radius:13px;color:var(--dim);font-family:var(--mono);font-size:.78rem;line-height:2}
+.hist-empty .ei{font-size:2rem;display:block;margin-bottom:8px;opacity:.35}
+.hist-list{display:flex;flex-direction:column;gap:9px}
+.hist-item{display:flex;align-items:center;gap:13px;padding:13px 16px;background:var(--card);border:1px solid var(--border);border-radius:11px;transition:border-color .15s;animation:fadeUp .3s ease}
+.hist-item:hover{border-color:var(--border2)}
+.hi-danger{border-left:3px solid var(--red)}
+.hi-warning{border-left:3px solid var(--amber)}
+.hi-safe{border-left:3px solid var(--green)}
+.hi-icon{font-size:1.35rem;flex-shrink:0}
+.hi-body{flex:1;min-width:0}
+.hi-top{display:flex;align-items:center;gap:8px;margin-bottom:3px;flex-wrap:wrap}
+.htag{font-family:var(--mono);font-size:.6rem;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:1px;background:rgba(255,255,255,.06);color:var(--sub)}
+.hi-verdict{font-size:.82rem;font-weight:700}
+.hi-danger .hi-verdict{color:var(--red)}
+.hi-warning .hi-verdict{color:var(--amber)}
+.hi-safe .hi-verdict{color:var(--green)}
+.hi-score{font-family:var(--mono);font-size:.66rem;color:var(--dim);margin-left:auto}
+.hi-preview{font-size:.75rem;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hi-time{font-family:var(--mono);font-size:.6rem;color:var(--dim);flex-shrink:0}
+.btn-del{background:transparent;border:none;color:var(--dim);cursor:pointer;padding:4px 8px;border-radius:5px;transition:all .15s;font-size:.82rem}
+.btn-del:hover{color:var(--red);background:rgba(240,62,90,.1)}
+
+/* KB */
+.kb-section{margin-top:52px}
+.kb-section h2{font-size:1.05rem;font-weight:700;margin-bottom:18px}
+.kb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:13px}
+.kb-card{padding:18px;background:var(--card);border:1px solid var(--border);border-radius:12px;transition:all .2s;cursor:default}
+.kb-card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.kb-card .ki{font-size:1.6rem;margin-bottom:10px;display:block}
+.kb-card h4{font-size:.85rem;font-weight:700;margin-bottom:5px}
+.kb-card p{font-size:.75rem;color:var(--sub);line-height:1.5}
+
+/* FOOTER */
+.footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.footer-left{font-size:.72rem;color:var(--dim);font-family:var(--mono);line-height:1.8}
+.footer-right{display:flex;gap:10px}
+.footer-link{font-family:var(--mono);font-size:.68rem;color:var(--sub);text-decoration:none;padding:5px 11px;border:1px solid var(--border);border-radius:6px;transition:all .15s}
+.footer-link:hover{color:var(--cyan);border-color:rgba(0,200,232,.3)}
+
+/* TOAST */
+.toast{position:fixed;bottom:22px;right:22px;z-index:9999;padding:12px 18px;background:var(--card);border-radius:10px;font-size:.8rem;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;align-items:center;gap:9px;animation:fadeUp .3s ease;border:1px solid var(--border);max-width:300px}
+.toast.show{display:flex}
+.toast.tok{border-color:rgba(16,217,138,.35);color:var(--green)}
+.toast.terr{border-color:rgba(240,62,90,.35);color:var(--red)}
+
+@media(max-width:600px){
+  .topbar{flex-direction:column;align-items:flex-start}
+  .hero h1{font-size:1.8rem}
+  .analyzer,.r-body{padding:18px}
+  .verdict-bar{flex-direction:column;align-items:flex-start}
+  .hi-time{display:none}
+  .user-bar{top:10px;right:10px;font-size:.65rem}
+  .acard{padding:28px 20px}
+}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════════════
+     AUTH PAGE  (Login + Register)
+══════════════════════════════════════ -->
+<div id="authPage">
+  <div class="acard">
+
+    <!-- Logo -->
+    <div class="a-logo">
+      <div class="a-logo-icon">🛡️</div>
+      <div class="a-logo-name">Scam<span>Shield</span></div>
+    </div>
+
+    <!-- Tab switch -->
+    <div class="a-tabs">
+      <button class="a-tab active" id="tabLoginBtn" onclick="showAuthTab('login')">Sign In</button>
+      <button class="a-tab" id="tabRegBtn"   onclick="showAuthTab('register')">Register</button>
+    </div>
+
+    <!-- ── LOGIN FORM ── -->
+    <div class="a-form active" id="formLogin">
+      <div class="a-title">Welcome back 👋</div>
+      <div class="a-sub">Sign in to access ScamShield</div>
+      <div class="a-alert" id="loginAlert"></div>
+      <div class="a-group">
+        <label class="a-label">Username</label>
+        <input class="a-input" id="liUser" type="text" placeholder="Enter your username" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <div class="a-group">
+        <label class="a-label">Password</label>
+        <div class="pw-wrap">
+          <input class="a-input" id="liPass" type="password" placeholder="Enter your password" onkeydown="if(event.key==='Enter')doLogin()"/>
+          <button class="pw-eye" onclick="toggleEye('liPass',this)">👁️</button>
+        </div>
+      </div>
+      <button class="a-btn" id="loginBtn" onclick="doLogin()">Sign In →</button>
+      <div class="a-footer">Don't have an account? <a onclick="showAuthTab('register')" style="color:var(--cyan);cursor:pointer;font-weight:600">Register here</a></div>
+    </div>
+
+    <!-- ── REGISTER FORM ── -->
+    <div class="a-form" id="formReg">
+      <div class="a-title">Create Account 🚀</div>
+      <div class="a-sub">Join ScamShield — free, no email needed</div>
+      <div class="a-alert" id="regAlert"></div>
+      <div class="a-group">
+        <label class="a-label">Username <span style="color:var(--red)">*</span></label>
+        <input class="a-input" id="riUser" type="text" placeholder="Choose a username (min 3 chars)" oninput="validateRegUser(this)"/>
+      </div>
+      <div class="a-group">
+        <label class="a-label">Password <span style="color:var(--red)">*</span></label>
+        <div class="pw-wrap">
+          <input class="a-input" id="riPass" type="password" placeholder="Choose a password (min 6 chars)" oninput="checkPwStrength(this)"/>
+          <button class="pw-eye" onclick="toggleEye('riPass',this)">👁️</button>
+        </div>
+        <div class="pw-strength" id="pwStrength">
+          <div class="pws-bar"><div class="pws-fill" id="pwsFill"></div></div>
+          <div class="pws-text" id="pwsText"></div>
+        </div>
+      </div>
+      <div class="a-group">
+        <label class="a-label">Confirm Password <span style="color:var(--red)">*</span></label>
+        <div class="pw-wrap">
+          <input class="a-input" id="riConf" type="password" placeholder="Re-enter your password" onkeydown="if(event.key==='Enter')doRegister()"/>
+          <button class="pw-eye" onclick="toggleEye('riConf',this)">👁️</button>
+        </div>
+      </div>
+      <button class="a-btn" id="regBtn" onclick="doRegister()">Create Account →</button>
+      <div class="a-footer">Already have an account? <a onclick="showAuthTab('login')" style="color:var(--cyan);cursor:pointer;font-weight:600">Sign in</a></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════ -->
+<div id="mainApp">
+
+  <!-- Floating user bar -->
+  <div class="user-bar">
+    <div class="u-avatar" id="uAvatar">?</div>
+    <span class="u-name" id="uName">—</span>
+    <button class="btn-logout" onclick="doLogout()" title="Sign out">⏻ Sign out</button>
+  </div>
+
+  <div class="wrap">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🛡️</div>
+        <div>
+          <div class="brand-name">Scam<span>Shield</span></div>
+          <div class="brand-ver">v1.0 · Mini Project</div>
+        </div>
+      </div>
+      <div class="stat-pills">
+        <div class="pill p-total"><div class="dot"></div><span>Checked</span><span class="val" id="sTotal">0</span></div>
+        <div class="pill p-scam"><div class="dot"></div><span>Scams</span><span class="val" id="sScam">0</span></div>
+        <div class="pill p-safe"><div class="dot"></div><span>Safe</span><span class="val" id="sSafe">0</span></div>
+      </div>
+    </header>
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-badge">Real-time scam detection</div>
+      <div class="hero-welcome" id="heroWelcome"></div>
+      <h1>Detect <em>Online Scams</em><br/>Before They Reach You</h1>
+      <p>Paste a message, enter a link, or check a phone number — instant scam analysis with threat scoring.</p>
+    </section>
+
+    <!-- TABS -->
+    <div class="tab-nav">
+      <button class="tab-btn active" data-tab="msg"   onclick="switchTab('msg',this)"><span>💬</span> Message</button>
+      <button class="tab-btn"        data-tab="link"  onclick="switchTab('link',this)"><span>🔗</span> Link / URL</button>
+      <button class="tab-btn"        data-tab="phone" onclick="switchTab('phone',this)"><span>📱</span> Phone Number</button>
+    </div>
+
+    <!-- ANALYZER -->
+    <div class="analyzer">
+
+      <!-- Message -->
+      <div class="pane active" id="pane-msg">
+        <label class="field-lbl">Paste the suspicious message</label>
+        <textarea id="msgInput" placeholder="E.g: Congratulations! You have been selected to receive ₹2,00,000. Click the link below to claim within 24 hours..." oninput="updateCharCount()"></textarea>
+        <div class="char-row"><span id="charCount">0</span> characters</div>
+        <button class="btn-analyze" onclick="runMessage()">🔍 Analyze Message →</button>
+      </div>
+
+      <!-- Link -->
+      <div class="pane" id="pane-link">
+        <label class="field-lbl">Enter the suspicious URL / Link</label>
+        <input type="text" id="linkInput" placeholder="https://free-prize-claim-now.xyz/win" oninput="showUrlPreview(this)"/>
+        <div class="url-preview" id="urlPreview"></div>
+        <button class="btn-analyze" onclick="runLink()" style="margin-top:20px">🔍 Analyze Link →</button>
+      </div>
+
+      <!-- Phone -->
+      <div class="pane" id="pane-phone">
+        <label class="field-lbl">Enter the suspicious phone number</label>
+        <div class="phone-wrap">
+          <span class="phone-flag">📞</span>
+          <input type="tel" class="phone-inp" id="phoneInput" placeholder="+91 98765 43210 or 9876543210" oninput="onPhoneType(this)"/>
+        </div>
+        <div class="phone-hint" id="phoneHint"></div>
+        <div class="qc-section-lbl">Additional Context (optional)</div>
+        <div class="qc-grid">
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_prize"/><div class="qc-box"></div><span class="qc-text">Claimed lottery / prize</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_kyc"/><div class="qc-box"></div><span class="qc-text">Asked for KYC / OTP</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_bank"/><div class="qc-box"></div><span class="qc-text">Posed as bank official</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_job"/><div class="qc-box"></div><span class="qc-text">Offered fake job</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_threat"/><div class="qc-box"></div><span class="qc-text">Made threats / warnings</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_money"/><div class="qc-box"></div><span class="qc-text">Asked to send money</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_intl"/><div class="qc-box"></div><span class="qc-text">International / unknown code</span></label>
+          <label class="qc-item" onclick="toggleQc(this)"><input type="checkbox" id="ph_repeat"/><div class="qc-box"></div><span class="qc-text">Called multiple times</span></label>
+        </div>
+        <button class="btn-analyze" onclick="runPhone()">🔍 Check Phone Number →</button>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="result-panel" id="resultPanel">
+      <div class="result-card" id="resultCard">
+        <div class="verdict-bar">
+          <div class="v-left">
+            <div class="v-icon" id="rIcon"></div>
+            <div><div class="v-title" id="rTitle"></div><div class="v-sub" id="rSub"></div></div>
+          </div>
+          <div class="v-badge" id="rBadge"></div>
+        </div>
+        <div class="r-body">
+          <div class="meter-wrap">
+            <div class="meter-top"><span class="meter-lbl">Risk Score</span><span class="meter-num"><span id="rScore">0</span><small style="font-size:.6em;opacity:.6">/100</small></span></div>
+            <div class="mtrack"><div class="mfill" id="rMeter"></div></div>
+            <div class="meter-segs"><span class="mseg">0 — Safe</span><span class="mseg">35 — Suspicious</span><span class="mseg">70 — Danger</span><span class="mseg">100</span></div>
+          </div>
+          <div id="phoneChecksWrap" style="display:none;margin-bottom:18px">
+            <div class="section-lbl">Detailed Analysis</div>
+            <div class="phone-checks" id="phoneChecksGrid"></div>
+          </div>
+          <div class="r-detail" id="rDetail"></div>
+          <div id="flagsWrap" style="display:none;margin-bottom:16px">
+            <div class="section-lbl">Red Flags Found <span id="flagCount" style="color:var(--red)"></span></div>
+            <ul class="flags-list" id="flagsList"></ul>
+          </div>
+          <div>
+            <div class="section-lbl">Safety Recommendations</div>
+            <ul class="tips-list" id="tipsList"></ul>
+          </div>
+          <div class="r-actions">
+            <button class="btn-act" onclick="resetAll()">↺ Check Another</button>
+            <button class="btn-act" onclick="exportReport()" style="color:var(--cyan);border-color:rgba(0,200,232,.3)">⬇ Export Report</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <section class="history-section">
+      <div class="hist-header">
+        <h2>📋 Scan History</h2>
+        <div class="hist-actions">
+          <button class="btn-sm" onclick="exportHistory()">⬇ Export</button>
+          <button class="btn-sm danger" onclick="clearHistory()">🗑 Clear</button>
+        </div>
+      </div>
+      <div class="hist-empty" id="histEmpty"><span class="ei">🕵️</span>No scans yet. Run your first analysis above —<br/>results are automatically saved here.</div>
+      <div class="hist-list" id="histList"></div>
+    </section>
+
+    <!-- KB -->
+    <section class="kb-section">
+      <h2>Common Online Scams in India 🇮🇳</h2>
+      <div class="kb-grid">
+        <div class="kb-card"><span class="ki">💰</span><h4>Lottery / Prize Scam</h4><p>Fake winning messages asking for bank details or fees to "claim" your prize.</p></div>
+        <div class="kb-card"><span class="ki">💘</span><h4>Romance Scam</h4><p>Fake profiles build trust then request money for emergencies or travel.</p></div>
+        <div class="kb-card"><span class="ki">🏦</span><h4>KYC / Bank Phishing</h4><p>Fake SBI/HDFC alerts urging you to update KYC via a fraudulent link.</p></div>
+        <div class="kb-card"><span class="ki">💼</span><h4>Fake Job Offer</h4><p>Work-from-home jobs requiring upfront registration or training fees.</p></div>
+        <div class="kb-card"><span class="ki">📱</span><h4>OTP / SIM Swap</h4><p>Callers posing as bank staff tricking you into sharing OTPs.</p></div>
+        <div class="kb-card"><span class="ki">📞</span><h4>Phone Scam Calls</h4><p>Spoofed numbers from fake officials threatening arrest or account block.</p></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-left">🛡️ ScamShield Mini Project — Stay Safe Online<br/>Report scams: <strong style="color:var(--cyan)">cybercrime.gov.in</strong> &nbsp;|&nbsp; Helpline: <strong style="color:var(--cyan)">1930</strong></div>
+      <div class="footer-right">
+        <a class="footer-link" href="https://cybercrime.gov.in" target="_blank">Report Scam</a>
+        <a class="footer-link" href="https://www.cert-in.org.in" target="_blank">CERT-In</a>
+      </div>
+    </footer>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════ -->
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const USERS_KEY = 'ss_users';
+const SESSION_KEY = 'ss_session';
+const HIST_KEY = 'ss_history';
+let CURRENT_USER = null;
+let STATS = {total:0,scam:0,safe:0};
+let LAST = null;
+
+/* ════════════════════════
+   HELPERS
+════════════════════════ */
+function toast(msg,type='ok'){
+  const t=$('toast'); t.textContent=msg;
+  t.className='toast show t'+type;
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),3000);
+}
+function setAlert(id,msg,type){
+  const el=$(id); el.textContent=msg;
+  el.className='a-alert show '+type;
+}
+function clearAlert(id){ $(id).className='a-alert'; }
+
+function getUsers(){ try{return JSON.parse(localStorage.getItem(USERS_KEY))||[];}catch{return[];} }
+function saveUsers(arr){ localStorage.setItem(USERS_KEY,JSON.stringify(arr)); }
+
+/* ════════════════════════
+   AUTH TAB SWITCH
+════════════════════════ */
+function showAuthTab(tab){
+  document.querySelectorAll('.a-tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.a-form').forEach(f=>f.classList.remove('active'));
+  if(tab==='login'){
+    $('tabLoginBtn').classList.add('active');
+    $('formLogin').classList.add('active');
+    clearAlert('loginAlert');
+  } else {
+    $('tabRegBtn').classList.add('active');
+    $('formReg').classList.add('active');
+    clearAlert('regAlert');
+  }
+}
+
+/* ════════════════════════
+   TOGGLE PASSWORD EYE
+════════════════════════ */
+function toggleEye(inputId, btn){
+  const inp=$(inputId);
+  if(inp.type==='password'){ inp.type='text'; btn.textContent='🙈'; }
+  else { inp.type='password'; btn.textContent='👁️'; }
+}
+
+/* ════════════════════════
+   PASSWORD STRENGTH
+════════════════════════ */
+function checkPwStrength(inp){
+  const pw = inp.value;
+  const s = $('pwStrength');
+  const fill = $('pwsFill');
+  const text = $('pwsText');
+  if(!pw){ s.className='pw-strength'; return; }
+  s.className='pw-strength show';
+  let score=0;
+  if(pw.length>=6) score++;
+  if(pw.length>=10) score++;
+  if(/[A-Z]/.test(pw)) score++;
+  if(/[0-9]/.test(pw)) score++;
+  if(/[^A-Za-z0-9]/.test(pw)) score++;
+  const levels=[
+    {w:'20%',bg:'var(--red)',   label:'Very Weak'},
+    {w:'40%',bg:'var(--red)',   label:'Weak'},
+    {w:'60%',bg:'var(--amber)', label:'Fair'},
+    {w:'80%',bg:'var(--amber)', label:'Good'},
+    {w:'100%',bg:'var(--green)',label:'Strong'},
+  ];
+  const l=levels[Math.min(score,4)];
+  fill.style.width=l.w; fill.style.background=l.bg;
+  text.textContent='Strength: '+l.label;
+  text.style.color=l.bg;
+}
+
+/* ════════════════════════
+   VALIDATE USERNAME LIVE
+════════════════════════ */
+function validateRegUser(inp){
+  const val=inp.value.trim();
+  if(val.length>0 && val.length<3){
+    inp.classList.add('err-border');
+  } else {
+    inp.classList.remove('err-border');
+  }
+}
+
+/* ════════════════════════
+   REGISTER
+════════════════════════ */
+function doRegister(){
+  clearAlert('regAlert');
+  const username = $('riUser').value.trim();
+  const password = $('riPass').value;
+  const confirm  = $('riConf').value;
+
+  if(!username || !password || !confirm){
+    setAlert('regAlert','⚠️  All fields are required.','warn'); return;
+  }
+  if(username.length < 3){
+    setAlert('regAlert','⚠️  Username must be at least 3 characters.','warn'); return;
+  }
+  if(!/^[a-zA-Z0-9_]+$/.test(username)){
+    setAlert('regAlert','⚠️  Username can only contain letters, numbers and underscore.','warn'); return;
+  }
+  if(password.length < 6){
+    setAlert('regAlert','⚠️  Password must be at least 6 characters.','warn'); return;
+  }
+  if(password !== confirm){
+    setAlert('regAlert','❌  Passwords do not match.','err'); return;
+  }
+
+  const users = getUsers();
+  if(users.find(u=>u.username.toLowerCase()===username.toLowerCase())){
+    setAlert('regAlert','❌  Username already taken. Choose another.','err'); return;
+  }
+
+  // Save user (simple hash simulation using btoa for demo)
+  const hashed = btoa(password + username + 'ss_salt');
+  users.push({ username, password: hashed, createdAt: new Date().toISOString() });
+  saveUsers(users);
+
+  setAlert('regAlert','✅  Account created! Signing you in...','ok');
+
+  const btn=$('regBtn'); btn.disabled=true;
+  setTimeout(()=>{
+    startSession(username);
+    btn.disabled=false;
+  }, 800);
+}
+
+/* ════════════════════════
+   LOGIN
+════════════════════════ */
+function doLogin(){
+  clearAlert('loginAlert');
+  const username = $('liUser').value.trim();
+  const password = $('liPass').value;
+
+  if(!username || !password){
+    setAlert('loginAlert','⚠️  Please enter username and password.','warn'); return;
+  }
+
+  const users = getUsers();
+  const hashed = btoa(password + username + 'ss_salt');
+  const match  = users.find(u => u.username.toLowerCase()===username.toLowerCase() && u.password===hashed);
+
+  if(!match){
+    setAlert('loginAlert','❌  Invalid username or password.','err');
+    $('liPass').value=''; $('liPass').focus(); return;
+  }
+
+  setAlert('loginAlert','✅  Login successful! Loading...','ok');
+  const btn=$('loginBtn'); btn.disabled=true;
+  setTimeout(()=>{
+    startSession(match.username);
+    btn.disabled=false;
+  }, 600);
+}
+
+/* ════════════════════════
+   SESSION
+════════════════════════ */
+function startSession(username){
+  CURRENT_USER = username;
+  localStorage.setItem(SESSION_KEY, username);
+  openApp();
+}
+
+function openApp(){
+  $('authPage').style.display='none';
+  $('mainApp').style.display='block';
+  $('uAvatar').textContent = CURRENT_USER[0].toUpperCase();
+  $('uName').textContent   = CURRENT_USER;
+  $('heroWelcome').textContent = '👋 Welcome, ' + CURRENT_USER + '!';
+  restoreStats();
+  renderHistory();
+}
+
+function doLogout(){
+  if(!confirm('Sign out of ScamShield?')) return;
+  CURRENT_USER=null;
+  localStorage.removeItem(SESSION_KEY);
+  // Reset forms
+  ['liUser','liPass','riUser','riPass','riConf'].forEach(id=>{$(id).value='';});
+  ['loginAlert','regAlert'].forEach(id=>clearAlert(id));
+  $('loginBtn').disabled=false; $('regBtn').disabled=false;
+  $('pwStrength').className='pw-strength';
+  // Reset app
+  $('mainApp').style.display='none';
+  $('authPage').style.display='flex';
+  showAuthTab('login');
+  STATS={total:0,scam:0,safe:0};
+  toast('Signed out successfully.');
+}
+
+// Auto-login if session exists
+(function checkSession(){
+  const saved = localStorage.getItem(SESSION_KEY);
+  if(saved){
+    CURRENT_USER=saved;
+    openApp();
+  }
+})();
+
+/* ════════════════════════
+   ANALYZER HELPERS
+════════════════════════ */
+document.querySelectorAll('.tab-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    $('pane-'+b.dataset.tab).classList.add('active');
+    $('resultPanel').style.display='none';
+  });
+});
+function switchTab(tab,btn){ /* handled above */ }
+function toggleQc(el){ const cb=el.querySelector('input'); cb.checked=!cb.checked; el.classList.toggle('checked',cb.checked); }
+function updateCharCount(){ $('charCount').textContent=$('msgInput').value.length; }
+function showUrlPreview(el){ const p=$('urlPreview'); if(el.value.trim()){p.style.display='block';p.textContent='🔗 '+el.value.trim();}else p.style.display='none'; }
+
+/* ════════════════════════
+   DETECTION DATABASES
+════════════════════════ */
+const MSG_KB={
+  prize:   {w:30,t:['won','winner','congratulations','prize','lottery','lucky draw','claim now','selected','reward','cash prize','gift card','jackpot','free money','you have won']},
+  urgency: {w:25,t:['urgent','immediately','act now','limited time','expires today','within 24 hours','do not delay','last chance','hurry','asap','time is running out','final notice']},
+  finance: {w:35,t:['send money','transfer','bank account','upi','paytm','google pay','phonepe','deposit','processing fee','registration fee','advance payment','bitcoin','crypto','double your money','₹','lakh','crore','wire transfer']},
+  pii:     {w:30,t:['aadhar','aadhaar','pan card','passport','bank details','account number','ifsc','cvv','otp','pin number','credit card','debit card','ssn','date of birth']},
+  threat:  {w:35,t:['account suspended','account blocked','legal action','arrested','fir','court notice','penalty','verify now or lose','deactivated','police','warrant','case filed']},
+  job:     {w:25,t:['work from home','earn per day','earn daily','part time job','no experience needed','make money online','easy money','passive income','data entry job','typing job']},
+  romance: {w:20,t:['i love you','you are beautiful','my darling','soulmate','marry me','i miss you','send me money','army officer','doctor abroad','stuck at airport','emergency fund']},
+  phishing:{w:40,t:['click here','verify your account','update kyc','login here','confirm your identity','account will be closed','click the link','tap here to claim','open this link','verify now']},
+};
+const URL_CHECKS=[
+  {re:/bit\.ly|tinyurl|t\.co|goo\.gl|ow\.ly|rb\.gy|cutt\.ly|is\.gd/i,label:'Shortened URL — hides real destination',w:20},
+  {re:/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/,label:'Raw IP address used (no domain name)',w:40},
+  {re:/free|win|prize|claim|bonus|gift|reward|lucky/i,label:'Suspicious keywords in URL',w:35},
+  {re:/paypal|sbi|hdfc|icici|axisbank|paytm|google-pay|phonepe|amazon-pay/i,label:'Impersonates bank/payment brand',w:45},
+  {re:/\.xyz$|\.tk$|\.ml$|\.ga$|\.cf$|\.gq$|\.top$|\.click$|\.loan$|\.work$|\.buzz$/i,label:'High-risk domain extension',w:30},
+  {re:/^http:\/\//i,label:'Insecure HTTP — no HTTPS encryption',w:25},
+  {re:/login|signin|verify|update|kyc|secure-|account-|banking-/i,label:'Phishing-style path detected',w:35},
+  {re:/(\w)\1{4,}/i,label:'Repeated characters in URL',w:20},
+  {re:/\d{5,}.*\d{5,}/,label:'Too many numbers in URL',w:15},
+];
+const SAFE_DOMAINS=['google.com','youtube.com','facebook.com','instagram.com','twitter.com','x.com','linkedin.com','amazon.in','amazon.com','flipkart.com','gov.in','nic.in','uidai.gov.in','incometax.gov.in','github.com','wikipedia.org','microsoft.com','apple.com','whatsapp.com','telegram.org','sbi.co.in','hdfcbank.com','icicibank.com','axisbank.com'];
+const PHONE_DB={
+  highRiskSeries:['6000','6001','6002','6003','6004','6005','6006','6007','6008','6009','7000','7001','7002','7003'],
+  scamCountryCodes:[
+    {code:'92',country:'Pakistan',risk:'high'},{code:'880',country:'Bangladesh',risk:'medium'},
+    {code:'234',country:'Nigeria',risk:'high'},{code:'233',country:'Ghana',risk:'high'},
+    {code:'256',country:'Uganda',risk:'high'},{code:'86',country:'China',risk:'high'},
+    {code:'855',country:'Cambodia',risk:'high'},{code:'66',country:'Thailand',risk:'high'},
+    {code:'95',country:'Myanmar',risk:'high'},{code:'7',country:'Russia',risk:'medium'},
+    {code:'380',country:'Ukraine',risk:'medium'},{code:'44',country:'UK (spoofed)',risk:'medium'},
+    {code:'1',country:'USA/Canada (spoofed)',risk:'medium'},{code:'971',country:'UAE',risk:'medium'},
+    {code:'966',country:'Saudi Arabia',risk:'medium'},
+  ],
+  knownScamNumbers:['8800000000','9999999999','0000000000','1111111111','2222222222','3333333333','4444444444','5555555555','6666666666','7777777777','8888888888','9876543210','1234567890','9988776655','8448448448'],
+  voipPatterns:[{re:/^700[0-4]/,label:'VoIP number range'},{re:/^600[0-9]/,label:'Virtual number range'}],
+  suspiciousPatterns:[
+    {re:/^(\d)\1{9}$/,label:'All same digits — clearly fake',w:70},
+    {re:/^1234567890$/,label:'Sequential number — fake',w:70},
+    {re:/^9876543210$/,label:'Reverse sequential — fake',w:65},
+    {re:/(\d{3})\1{2}/,label:'Repeating digit triplets',w:30},
+    {re:/^(0{4,})/,label:'Starts with many zeros',w:40},
+  ],
+};
+
+/* ════════════════════════
+   ANALYZERS
+════════════════════════ */
+function runMessage(){
+  const raw=$('msgInput').value.trim();
+  if(!raw){toast('Please enter a message.','err');return;}
+  const text=raw.toLowerCase();
+  let score=0;const flags=[];
+  for(const[cat,data] of Object.entries(MSG_KB)){
+    const hits=data.t.filter(w=>text.includes(w));
+    if(hits.length){
+      score+=data.w*Math.min(hits.length,3);
+      const lbl={prize:'Prize/Lottery language',urgency:'Urgency/pressure tactics',finance:'Financial request keyword',pii:'Request for personal data',threat:'Threat or legal fear',job:'Suspicious job offer',romance:'Romance scam language',phishing:'Phishing instruction'}[cat];
+      flags.push(lbl+' — matched: "'+hits.slice(0,2).join('", "')+'"');
+    }
+  }
+  if(/\d{10,}/.test(text)){score+=15;flags.push('Long number sequence detected');}
+  if((text.match(/!/g)||[]).length>3){score+=10;flags.push('Excessive exclamation marks');}
+  if(/rs\.?\s*\d+|₹\s*\d+/i.test(text)){score+=20;flags.push('Specific monetary amount mentioned');}
+  if(/http|www\.|\.com|\.in/.test(text)){score+=15;flags.push('Contains a link or URL reference');}
+  const final=Math.min(score,100);
+  const tips=final>=70?['Delete this message and block the sender immediately.','Never click any link in this message.','Report to cybercrime.gov.in or call 1930.','If money was sent, contact your bank immediately.']:['Never share OTP, PIN or password with anyone.','Verify through official channels before acting.','Too good to be true = almost certainly a scam.'];
+  showResult(final,flags,'message',raw,tips);
+}
+
+function runLink(){
+  const url=$('linkInput').value.trim();
+  if(!url){toast('Please enter a URL.','err');return;}
+  if(SAFE_DOMAINS.some(d=>url.toLowerCase().includes(d))&&!url.startsWith('http://')){
+    showResult(5,[],'url',url,['Always verify the full URL before clicking.','Legitimate sites always use HTTPS.','Never enter credentials on unknown sites.']);return;
+  }
+  let score=0;const flags=[];
+  for(const c of URL_CHECKS){if(c.re.test(url)){score+=c.w;flags.push(c.label);}}
+  const host=url.replace(/https?:\/\//,'').split('/')[0];
+  if((host.match(/\./g)||[]).length>3){score+=20;flags.push('Too many subdomains — domain spoofing');}
+  if(/\d{3,}/.test(host.replace(/\.\d+/g,''))){score+=15;flags.push('Numbers in domain name');}
+  const final=Math.min(score,100);
+  const tips=final>=70?['Do NOT open this link.','Never enter login credentials or payment info on this site.','Report to cybercrime.gov.in.']:['Check the full URL carefully before clicking.','Look for HTTPS.','Type official websites manually instead.'];
+  showResult(final,flags,'url',url,tips);
+}
+
+function onPhoneType(el){
+  const raw=el.value.replace(/\D/g,'');const hint=$('phoneHint');
+  if(!raw){hint.className='phone-hint';return;}
+  if(raw.length<7){hint.textContent='Keep typing...';hint.className='phone-hint info';return;}
+  let c=raw;
+  if(c.startsWith('0'))c=c.slice(1);
+  if(c.startsWith('91')&&c.length===12)c=c.slice(2);
+  if(c.length===10){hint.textContent='✓ Valid 10-digit India mobile';hint.className='phone-hint ok';}
+  else if(raw.length>=11){hint.textContent='International format detected';hint.className='phone-hint info';}
+  else{hint.textContent='Enter full 10-digit number or include +91';hint.className='phone-hint bad';}
+}
+
+function runPhone(){
+  const raw=$('phoneInput').value.trim();
+  if(!raw){toast('Please enter a phone number.','err');return;}
+  const digits=raw.replace(/\D/g,'');
+  if(digits.length<7){toast('Enter at least 7 digits.','err');return;}
+  let score=0;const flags=[];const checks=[];
+  let isIntl=false,localDigits=digits;
+  if(raw.startsWith('+')||digits.startsWith('00')){
+    isIntl=true;
+    const d=digits.startsWith('00')?digits.slice(2):digits;
+    let found=false;
+    for(const c of PHONE_DB.scamCountryCodes){
+      if(d.startsWith(c.code)){
+        localDigits=d.slice(c.code.length);
+        const pen=c.risk==='high'?45:25; score+=pen;
+        flags.push('International number from '+c.country+' — '+c.risk+' risk');
+        checks.push({status:'fail',icon:'🌍',text:'+'+c.code+' ('+c.country+') — frequently used in India scams'});
+        found=true; break;
+      }
+    }
+    if(!found){score+=15;checks.push({status:'warn',icon:'🌐',text:'International number — country not in scam database'});}
+  } else {
+    if(digits.startsWith('0'))localDigits=digits.slice(1);
+    else if(digits.startsWith('91')&&digits.length===12)localDigits=digits.slice(2);
+    checks.push({status:'pass',icon:'🇮🇳',text:'India number (+91) detected'});
+  }
+  const norm=localDigits.replace(/\s/g,'');
+  if(PHONE_DB.knownScamNumbers.includes(norm)){score+=80;flags.push('Matches known scam number database');checks.push({status:'fail',icon:'🚨',text:'Exact match in known scam number list'});}
+  else checks.push({status:'pass',icon:'✅',text:'Not in known scam number list'});
+  let structOk=true;
+  for(const p of PHONE_DB.suspiciousPatterns){if(p.re.test(norm)){score+=p.w;flags.push(p.label);checks.push({status:'fail',icon:'⚠️',text:p.label});structOk=false;break;}}
+  if(structOk)checks.push({status:'pass',icon:'✅',text:'Normal number structure'});
+  let voip=false;
+  for(const v of PHONE_DB.voipPatterns){if(v.re.test(norm)){score+=30;voip=true;flags.push('VoIP/Virtual number — '+v.label);checks.push({status:'warn',icon:'📡',text:'VoIP/Virtual ('+v.label+') — cannot trace'});break;}}
+  if(!voip)checks.push({status:'pass',icon:'📶',text:'Not a VoIP/virtual number range'});
+  const p4=norm.slice(0,4);
+  if(PHONE_DB.highRiskSeries.includes(p4)){score+=25;flags.push('High-risk number series '+p4);checks.push({status:'warn',icon:'⚠️',text:'High-risk series ('+p4+'xxx)'});}
+  else checks.push({status:'pass',icon:'✅',text:'Normal mobile number series'});
+  if(!isIntl){
+    const fd=norm[0];
+    if(!['6','7','8','9'].includes(fd)){score+=35;flags.push('Invalid India mobile start digit: '+fd);checks.push({status:'fail',icon:'❌',text:'Invalid start digit ('+fd+') — must be 6-9'});}
+    else if(norm.length!==10){score+=25;flags.push('Invalid length: '+norm.length+' digits');checks.push({status:'fail',icon:'❌',text:'Invalid length ('+norm.length+') — need 10 digits'});}
+    else checks.push({status:'pass',icon:'✅',text:'Valid India mobile (10 digits, starts 6-9)'});
+  }
+  [{id:'ph_prize',s:30,f:'Caller claimed lottery/prize'},{id:'ph_kyc',s:35,f:'Caller asked for KYC/OTP'},{id:'ph_bank',s:30,f:'Caller posed as bank official'},{id:'ph_job',s:25,f:'Caller offered fake job'},{id:'ph_threat',s:35,f:'Caller made threats'},{id:'ph_money',s:40,f:'Caller asked for money transfer'},{id:'ph_intl',s:20,f:'Unknown international code'},{id:'ph_repeat',s:15,f:'Caller contacted multiple times'}]
+  .forEach(c=>{if($(c.id).checked){score+=c.s;flags.push(c.f);}});
+  const final=Math.min(Math.round(score),100);
+  const tips=final>=70?['Block this number immediately.','Do NOT call back.','Report at cybercrime.gov.in or call 1930.','Never share OTP/Aadhaar/PIN on any call.','Banks/Govt never ask for OTP on calls.']:final>=35?['Be cautious — do not share personal info.','Verify caller identity through official channels.','Never share OTP on any phone call.']:['Exercise caution with unknown numbers.','Never share OTP or password on calls.'];
+  showResult(final,flags,'phone',raw,tips,checks);
+}
+
+/* ════════════════════════
+   SHOW RESULT
+════════════════════════ */
+function showResult(score,flags,type,input,tips,phoneChecks=[]){
+  STATS.total++;score>=35?STATS.scam++:STATS.safe++;
+  $('sTotal').textContent=STATS.total;$('sScam').textContent=STATS.scam;$('sSafe').textContent=STATS.safe;
+  const lvl=score>=70?'danger':score>=35?'warning':'safe';
+  const entry={id:Date.now()+Math.random().toString(36).slice(2,7),ts:new Date().toISOString(),type,score,input:input.slice(0,200),flags,lvl,user:CURRENT_USER};
+  LAST=entry; addToHistory(entry);
+  $('resultCard').className='result-card theme-'+lvl;
+  const V={danger:{icon:'🚨',title:'High Risk — Likely a SCAM!',badge:'SCAM DETECTED',sub:'Immediate caution required'},warning:{icon:'⚠️',title:'Suspicious — Proceed Carefully',badge:'VERIFY FIRST',sub:'Do not share personal info'},safe:{icon:'✅',title:'Looks Safe — Low Risk',badge:'APPEARS SAFE',sub:'No major threats detected'}}[lvl];
+  $('rIcon').textContent=V.icon;$('rTitle').textContent=V.title;$('rSub').textContent=V.sub;$('rBadge').textContent=V.badge;$('rScore').textContent=score;
+  const m=$('rMeter');m.style.width='0%';setTimeout(()=>{m.style.width=score+'%';},80);
+  const pcw=$('phoneChecksWrap');
+  if(type==='phone'&&phoneChecks.length){pcw.style.display='block';$('phoneChecksGrid').innerHTML=phoneChecks.map(c=>`<div class="pch-item ${c.status}"><span class="pch-ico">${c.icon}</span><span>${c.text}</span></div>`).join('');}
+  else pcw.style.display='none';
+  const DETAILS={message:{danger:'This message contains multiple high-risk scam patterns. Do NOT click links or share personal information.',warning:'This message shows suspicious patterns. Verify the sender before taking any action.',safe:'No clear scam indicators found. Stay cautious with unsolicited messages.'},url:{danger:'This URL shows multiple red flags. Do NOT open it — never enter credentials or payment info.',warning:'Suspicious URL patterns found. Type the official site address manually instead.',safe:'URL appears relatively safe. Still verify before entering personal details.'},phone:{danger:'This number shows multiple high-risk indicators. Block it and do NOT call back or share any info.',warning:'Suspicious number. Do not share OTP, PIN or banking details.',safe:'No major scam patterns found. Still be careful with unknown callers.'}};
+  $('rDetail').textContent=DETAILS[type][lvl];
+  const fw=$('flagsWrap');
+  if(flags.length){fw.style.display='block';$('flagCount').textContent='('+flags.length+')';$('flagsList').innerHTML=flags.map(f=>`<li>${f}</li>`).join('');}
+  else fw.style.display='none';
+  $('tipsList').innerHTML=tips.map(t=>`<li>${t}</li>`).join('');
+  $('resultPanel').style.display='block';
+  $('resultPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ════════════════════════
+   HISTORY
+════════════════════════ */
+function getUserHistKey(){ return HIST_KEY+'_'+(CURRENT_USER||'guest'); }
+function loadHistory(){ try{return JSON.parse(localStorage.getItem(getUserHistKey()))||[];}catch{return[];} }
+function saveHistory(a){ localStorage.setItem(getUserHistKey(),JSON.stringify(a)); }
+function addToHistory(e){ const a=loadHistory(); a.unshift(e); if(a.length>50)a.pop(); saveHistory(a); renderHistory(); }
+function deleteHistItem(id){ saveHistory(loadHistory().filter(e=>e.id!==id)); renderHistory(); toast('Entry deleted.'); }
+function clearHistory(){ if(!confirm('Clear all scan history?'))return; localStorage.removeItem(getUserHistKey()); STATS={total:0,scam:0,safe:0}; $('sTotal').textContent=$('sScam').textContent=$('sSafe').textContent='0'; renderHistory(); toast('History cleared.'); }
+function exportHistory(){ const a=loadHistory(); if(!a.length){toast('No history to export.','err');return;} const el=document.createElement('a'); el.href=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'})); el.download='scamshield_history_'+new Date().toISOString().slice(0,10)+'.json'; el.click(); toast('✅ History exported!'); }
+function renderHistory(){
+  const arr=loadHistory(); const empty=$('histEmpty'); const list=$('histList');
+  if(!arr.length){empty.style.display='block';list.innerHTML='';return;}
+  empty.style.display='none';
+  const tl={message:'MSG',url:'URL',phone:'PHONE'};
+  list.innerHTML=arr.map(e=>{
+    const icon=e.score>=70?'🚨':e.score>=35?'⚠️':'✅';
+    const verd=e.score>=70?'High Risk':e.score>=35?'Suspicious':'Safe';
+    const dt=new Date(e.ts).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    const prev=(e.input||'').slice(0,75)+((e.input||'').length>75?'…':'');
+    return `<div class="hist-item hi-${e.lvl}"><div class="hi-icon">${icon}</div><div class="hi-body"><div class="hi-top"><span class="htag">${tl[e.type]||e.type}</span><span class="hi-verdict">${verd}</span><span class="hi-score">Score: ${e.score}/100</span></div><div class="hi-preview">${prev||'<em style="opacity:.4">No text</em>'}</div></div><div class="hi-time">${dt}</div><button class="btn-del" onclick="deleteHistItem('${e.id}')">✕</button></div>`;
+  }).join('');
+}
+function restoreStats(){ loadHistory().forEach(e=>{STATS.total++;e.score>=35?STATS.scam++:STATS.safe++;}); $('sTotal').textContent=STATS.total;$('sScam').textContent=STATS.scam;$('sSafe').textContent=STATS.safe; }
+
+/* ════════════════════════
+   EXPORT REPORT
+════════════════════════ */
+function exportReport(){
+  if(!LAST){toast('No result to export.','err');return;}
+  const L=LAST;
+  const lvlLabel={danger:'HIGH RISK',warning:'SUSPICIOUS',safe:'SAFE'}[L.lvl];
+  const typeLabel={message:'Message Analysis',url:'URL Analysis',phone:'Phone Number Analysis'}[L.type];
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>ScamShield Report</title><style>body{font-family:'Segoe UI',sans-serif;background:#060b14;color:#dce8ff;max-width:700px;margin:40px auto;padding:0 20px}h1{color:#2d7aee;font-size:1.5rem;margin-bottom:4px}.sub{color:#7a90b8;font-size:.85rem;margin-bottom:28px}.card{background:#0f1929;border:1px solid #1a2840;border-radius:12px;padding:22px;margin-bottom:16px}.score{font-size:2.5rem;font-weight:900;color:${L.lvl==='danger'?'#f03e5a':L.lvl==='warning'?'#f59e0b':'#10d98a'}}.badge{display:inline-block;padding:5px 14px;border-radius:99px;font-size:.72rem;letter-spacing:1px;text-transform:uppercase;border:1px solid;color:${L.lvl==='danger'?'#f03e5a':L.lvl==='warning'?'#f59e0b':'#10d98a'};border-color:${L.lvl==='danger'?'rgba(240,62,90,.4)':L.lvl==='warning'?'rgba(245,158,11,.4)':'rgba(16,217,138,.4)'};background:${L.lvl==='danger'?'rgba(240,62,90,.08)':L.lvl==='warning'?'rgba(245,158,11,.08)':'rgba(16,217,138,.08)'};margin-bottom:14px}.label{font-size:.65rem;color:#3a5070;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px}.value{font-family:monospace;font-size:.85rem;color:#7a90b8;word-break:break-all}.flag{padding:8px 12px;background:rgba(240,62,90,.06);border:1px solid rgba(240,62,90,.15);border-radius:6px;font-size:.8rem;margin-bottom:6px;color:#dce8ff}.flag::before{content:'⚑ ';color:#f03e5a}.tip{padding:8px 12px;background:rgba(45,122,238,.05);border:1px solid rgba(45,122,238,.12);border-radius:6px;font-size:.8rem;margin-bottom:6px;color:#7a90b8}.tip::before{content:'→ ';color:#00c8e8}.footer{text-align:center;padding:20px;color:#3a5070;font-size:.75rem;font-family:monospace}</style></head><body><h1>🛡️ ScamShield Report</h1><div class="sub">${typeLabel} · ${new Date(L.ts).toLocaleString('en-IN')} · User: ${L.user||'—'}</div><div class="card"><div class="score">${L.score}<span style="font-size:1rem;opacity:.5">/100</span></div><div class="badge">${lvlLabel}</div><div class="label">Analyzed Content</div><div class="value">${(L.input||'').replace(/</g,'&lt;').replace(/>/g,'&gt;').slice(0,300)}</div></div>${L.flags.length?`<div class="card"><div class="label">Red Flags (${L.flags.length})</div>${L.flags.map(f=>`<div class="flag">${f}</div>`).join('')}</div>`:''}<div class="card"><div class="label">Recommendations</div><div class="tip">Never share OTP, PIN or password with anyone.</div><div class="tip">Report at cybercrime.gov.in or call 1930.</div><div class="tip">Block and report suspicious contacts immediately.</div></div><div class="footer">ScamShield · cybercrime.gov.in · Helpline: 1930</div></body></html>`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download='ScamShield_Report_'+new Date().toISOString().slice(0,10)+'.html';
+  a.click(); toast('✅ Report downloaded!');
+}
+
+/* ════════════════════════
+   RESET
+════════════════════════ */
+function resetAll(){
+  $('msgInput').value='';$('linkInput').value='';$('phoneInput').value='';
+  $('charCount').textContent='0';$('urlPreview').style.display='none';
+  $('phoneHint').className='phone-hint';
+  document.querySelectorAll('.qc-item').forEach(el=>{el.classList.remove('checked');el.querySelector('input').checked=false;});
+  $('resultPanel').style.display='none';$('rMeter').style.width='0%';LAST=null;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
